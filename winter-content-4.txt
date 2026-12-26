@@ -237,6 +237,94 @@ function ramp(start, end, value) {
 }
 
 
+const danceGrid = { columns:10, rows:16 };
+function prepareDancer(figure, rig) {
+  const width = figure.width, height = figure.height;
+  const {columns,rows} = danceGrid;
+  const shoulder = rig.shoulderY, hip = rig.hipY, core = rig.center;
+  const nodes = [];
+  for (let y=0;y<=rows;y++) {
+    for (let x=0;x<=columns;x++) {
+      const u = x/columns, v = y/rows;
+      const arms = ramp(shoulder-.07,shoulder+.065,v)*(1-ramp(hip-.06,hip+.07,v));
+      const legs = ramp(hip-.035,hip+.17,v);
+      const side = ramp(core-.07,core+.07,u);
+      nodes.push({
+        x:u*width, y:v*height, u, v,
+        upper:1-ramp(shoulder+.03,hip+.10,v),
+        head:1-ramp(shoulder-.09,shoulder+.03,v),
+        armL:arms*(1-ramp(rig.leftShoulder-.14,rig.leftShoulder+.04,u)),
+        armR:arms*ramp(rig.rightShoulder-.04,rig.rightShoulder+.14,u),
+        legL:legs*(1-side), legR:legs*side
+      });
+    }
+  }
+  return {width,height,rig,nodes};
+}
+
+function joint(angle,x,y) {
+  const turn = angle*Math.PI/180;
+  return {x,y,cos:Math.cos(turn)-1,sin:Math.sin(turn)};
+}
+
+function paintTriangle(ctx,image,p,q,r,sx,sy,dx,dy) {
+  const x = (p.px+q.px+r.px)/3, y = (p.py+q.py+r.py)/3;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(p.px+(p.px-x)*.045,p.py+(p.py-y)*.045);
+  ctx.lineTo(q.px+(q.px-x)*.045,q.py+(q.py-y)*.045);
+  ctx.lineTo(r.px+(r.px-x)*.045,r.py+(r.py-y)*.045);
+  ctx.closePath();
+  ctx.clip();
+  const a = (q.px-p.px)/dx, b = (q.py-p.py)/dx;
+  const c = (r.px-p.px)/dy, d = (r.py-p.py)/dy;
+  ctx.setTransform(a,b,c,d,p.px-a*sx-c*sy,p.py-b*sx-d*sy);
+  const left = Math.max(0,Math.min(sx,sx+dx)-2);
+  const top = Math.max(0,Math.min(sy,sy+dy)-2);
+  const right = Math.min(image.width,Math.max(sx,sx+dx)+2);
+  const bottom = Math.min(image.height,Math.max(sy,sy+dy)+2);
+  ctx.drawImage(image,left,top,right-left,bottom-top,left,top,right-left,bottom-top);
+  ctx.restore();
+}
+
+function paintDance(idlePaint, figure, dancer, pose) {
+  const {width,height,rig,nodes} = dancer;
+  const [step,hop,hips,torso,head,leftArm,rightArm,leftLeg,rightLeg,crouch] = pose;
+  const {columns,rows} = danceGrid;
+  const leans = [
+    joint(hips,rig.center*width,rig.hipY*height),
+    joint(torso,rig.center*width,rig.hipY*height),
+    joint(head,rig.center*width,rig.shoulderY*height),
+    joint(leftArm,rig.leftShoulder*width,rig.shoulderY*height),
+    joint(rightArm,rig.rightShoulder*width,rig.shoulderY*height),
+    joint(leftLeg,(rig.center-.12)*width,rig.hipY*height),
+    joint(rightLeg,(rig.center+.12)*width,rig.hipY*height)
+  ];
+  for (const node of nodes) {
+    let x = node.x+height*step;
+    let y = node.y-height*Math.max(0,hop)+height*crouch*(1-node.v)**1.6;
+    const weights = [node.upper*.27,node.upper*.70,node.head,node.armL,node.armR,node.legL,node.legR];
+    for (let i=0;i<leans.length;i++) {
+      const turn = leans[i], weight = weights[i];
+      const localX = node.x-turn.x, localY = node.y-turn.y;
+      x += (turn.cos*localX-turn.sin*localY)*weight;
+      y += (turn.sin*localX+turn.cos*localY)*weight;
+    }
+    node.px=x;
+    node.py=y;
+  }
+  const dx=width/columns, dy=height/rows;
+  for (let y=0;y<rows;y++) {
+    for (let x=0;x<columns;x++) {
+      const index = y*(columns+1)+x;
+      const a=nodes[index], b=nodes[index+1], c=nodes[index+columns+1], d=nodes[index+columns+2];
+      paintTriangle(idlePaint,figure,a,b,c,x*dx,y*dy,dx,dy);
+      paintTriangle(idlePaint,figure,d,c,b,(x+1)*dx,(y+1)*dy,-dx,-dy);
+    }
+  }
+}
+
+
 const portraitWidth = 110;
 const portraitHeight = 145;
 const portraitResolution = 3;
@@ -1020,6 +1108,8 @@ const accessoryFit = {
 
 const portraitMesh=preparePortraitMotion(starter.id,accessoryFit[starter.id]??[49,15,44]);
 let portraitReady=false;
+const dancePortrait=portraitSurface();
+let danceMesh;
 
 function paintAvatar(){
   if(!figure.complete||!figure.naturalWidth)return;
@@ -1046,6 +1136,16 @@ function paintAvatar(){
     accessoryArt(ctx,id);
     ctx.restore();
   }
+  const dancePaint=dancePortrait.getContext('2d');
+  dancePaint.clearRect(0,0,dancePortrait.width,dancePortrait.height);
+  for(const layer of [portraitLayer,torsoAccessories,headAccessories])dancePaint.drawImage(layer,0,0);
+  const profile=portraitRigProfiles[starter.id]??portraitRigProfiles.c12;
+  const fitX=value=>((portraitWidth-width)/2+value*width)/portraitWidth;
+  const fitY=value=>(13+(125-height)/2+value*height)/portraitHeight;
+  danceMesh=prepareDancer(dancePortrait,{
+    center:fitX(profile.center),leftShoulder:fitX(profile.leftShoulder),
+    rightShoulder:fitX(profile.rightShoulder),shoulderY:fitY(profile.shoulderY),hipY:fitY(profile.hipY)
+  });
   canvas.setAttribute('aria-label',[starter.name,...accessories.map(item=>item.name)].join(', '));
   portraitReady=true;
   depthNeedsUpdate=true;
@@ -1178,7 +1278,15 @@ function drawAvatar(now){
 
     const yaw=turn;
     view.style.setProperty('--shadow-level',String(1-Math.max(0,pose?.[1]??0)*9));
-    if(!motion.matches&&!depthUnavailable){
+    if(dance){
+      depthCanvas.hidden=true;
+      canvas.classList.remove('portrait-alternate');
+      canvas.style.transform='';
+      const paint=canvas.getContext('2d');
+      paint.clearRect(0,0,canvas.width,canvas.height);
+      paintDance(paint,dancePortrait,danceMesh,dance);
+    }else if(!motion.matches&&!depthUnavailable){
+      canvas.style.transform='';
       depthCanvas.hidden=false;
       try{
         if(!depthPortrait)depthPortrait=makePortraitDepth(depthCanvas,disableAvatarDepth);
@@ -1187,7 +1295,7 @@ function drawAvatar(now){
         canvas.classList.add('portrait-alternate');
       }catch{disableAvatarDepth();}
     }
-    if(motion.matches||depthUnavailable){
+    if(!dance&&(motion.matches||depthUnavailable)){
       depthCanvas.hidden=true;
       canvas.classList.remove('portrait-alternate');
       const angle=Math.sin(yaw*Math.PI/180)*.25;
