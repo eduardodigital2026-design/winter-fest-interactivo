@@ -15,15 +15,37 @@
   <iframe title="Winter Fest interactivo"></iframe>
   <p id="load-error" role="alert" hidden>Winter Fest could not load. Refresh the page to try again.</p>
   <script>
+    async function readFile(path){
+      const response=await fetch(path);
+      if(!response.ok)throw new Error('Winter Fest could not load '+path);
+      return response.text();
+    }
+
+    function composeWinterFest(home,original){
+      const artMarker='const artAssets = ';
+      const editorMarker='<script type="application/json" id="arbolito-document">';
+      const artStart=original.indexOf(artMarker);
+      const codeStart=original.indexOf('const $=',artStart);
+      const artEnd=original.lastIndexOf(';',codeStart);
+      const editorStart=original.indexOf(editorMarker,codeStart);
+      const editorEnd=original.indexOf('<'+'/script>',editorStart);
+      if(artStart<0||artEnd<=artStart||editorStart<0||editorEnd<=editorStart){
+        throw new Error('Winter Fest document is incomplete');
+      }
+      const originalArtwork=JSON.parse(original.slice(artStart+artMarker.length,artEnd));
+      const editor=original.slice(editorStart+editorMarker.length,editorEnd);
+      return home.prefix+JSON.stringify({...originalArtwork,...home.artwork})+home.script+editor+home.suffix;
+    }
+
     async function loadWinterFest(){
       const frame=document.querySelector('iframe');
       try{
-        const parts=await Promise.all([1,2,3,4,5].map(async part=>{
-          const response=await fetch('./winter-editor-arbolito-'+((part===1||part===5)?'home-match-':part===2?'english-':'')+part+'.txt');
-          if(!response.ok) throw new Error('Winter Fest could not load');
-          return response.text();
-        }));
-        frame.srcdoc=parts.join('');
+        const editorParts=[1,2,3,4,5].map(part=>{
+          const version=(part===1||part===5)?'home-match-':part===2?'english-':'';
+          return readFile('./winter-editor-arbolito-'+version+part+'.txt');
+        });
+        const [home,...parts]=await Promise.all([readFile('./winter-home-reference.json'),...editorParts]);
+        frame.srcdoc=composeWinterFest(JSON.parse(home),parts.join(''));
       }catch{
         frame.hidden=true;
         document.querySelector('#load-error').hidden=false;
