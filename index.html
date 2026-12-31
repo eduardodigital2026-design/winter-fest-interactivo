@@ -21,7 +21,7 @@
       return response.text();
     }
 
-    function composeWinterFest(home,original){
+    function composeWinterFest(home,layout,original){
       const artMarker='const artAssets = ';
       const editorMarker='<script type="application/json" id="arbolito-document">';
       const artStart=original.indexOf(artMarker);
@@ -33,8 +33,17 @@
         throw new Error('Winter Fest document is incomplete');
       }
       const originalArtwork=JSON.parse(original.slice(artStart+artMarker.length,artEnd));
-      const editor=original.slice(editorStart+editorMarker.length,editorEnd);
-      return home.prefix+JSON.stringify({...originalArtwork,...home.artwork})+home.script+editor+home.suffix;
+      const editor=JSON.parse(original.slice(editorStart+editorMarker.length,editorEnd));
+      const bridgeMarker='<script>(() => {';
+      const bridgeTag=editor.lastIndexOf(bridgeMarker);
+      const bridgeStart=bridgeTag+'<script>'.length;
+      const bridgeEnd=editor.indexOf('<'+'/script>',bridgeStart);
+      const gift=editor.slice(bridgeStart,bridgeEnd).match(/^  noticeIcon\.src = (".*");$/m);
+      if(bridgeTag<0||bridgeEnd<=bridgeStart||!gift)throw new Error('Avatar editor bridge is incomplete');
+      const bridge=layout.editorBridge.replace('/* GIFT MARK */ null',()=>gift[1]);
+      const updated=editor.slice(0,bridgeStart)+bridge+editor.slice(bridgeEnd);
+      const embedded=JSON.stringify(updated).replace(/</g,'\\u003c');
+      return layout.prefix+JSON.stringify({...originalArtwork,...home.artwork})+layout.script+embedded+layout.suffix;
     }
 
     async function loadWinterFest(){
@@ -44,8 +53,12 @@
           const version=(part===1||part===5)?'home-match-':part===2?'english-':'';
           return readFile('./winter-editor-arbolito-'+version+part+'.txt');
         });
-        const [home,...parts]=await Promise.all([readFile('./winter-home-reference.json?v=d294bada',{cache:'no-cache'}),...editorParts]);
-        frame.srcdoc=composeWinterFest(JSON.parse(home),parts.join(''));
+        const [home,layout,...parts]=await Promise.all([
+          readFile('./winter-home-reference.json?v=d294bada',{cache:'no-cache'}),
+          readFile('./winter-editor-layout.json?v=fc39432',{cache:'no-cache'}),
+          ...editorParts
+        ]);
+        frame.srcdoc=composeWinterFest(JSON.parse(home),JSON.parse(layout),parts.join(''));
       }catch{
         frame.hidden=true;
         document.querySelector('#load-error').hidden=false;
