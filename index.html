@@ -43,7 +43,7 @@
       const bridge=layout.editorBridge.replace('/* GIFT MARK */ null',()=>gift[1]);
       const updated=editor.slice(0,bridgeStart)+bridge+editor.slice(bridgeEnd);
       const embedded=JSON.stringify(updated).replace(/</g,'\\u003c');
-      return layout.prefix+JSON.stringify({...originalArtwork,...home.artwork})+layout.script+embedded+layout.suffix;
+      return layout.prefix+JSON.stringify({...originalArtwork,...home.artwork,...layout.artwork})+layout.script+embedded+layout.suffix;
     }
 
     async function loadWinterFest(){
@@ -55,7 +55,7 @@
         });
         const [home,layout,...parts]=await Promise.all([
           readFile('./winter-home-reference.json?v=d294bada',{cache:'no-cache'}),
-          readFile('./winter-editor-layout.json?v=1ea9d01',{cache:'no-cache'}),
+          readFile('./winter-editor-layout.json?v=f0163ca',{cache:'no-cache'}),
           ...editorParts
         ]);
         frame.srcdoc=composeWinterFest(JSON.parse(home),JSON.parse(layout),parts.join(''));
