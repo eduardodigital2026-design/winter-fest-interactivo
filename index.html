@@ -15,8 +15,8 @@
   <iframe title="Winter Fest interactivo"></iframe>
   <p id="load-error" role="alert" hidden>Winter Fest could not load. Refresh the page to try again.</p>
   <script>
-    async function readFile(path){
-      const response=await fetch(path);
+    async function readFile(path,options){
+      const response=await fetch(path,options);
       if(!response.ok)throw new Error('Winter Fest could not load '+path);
       return response.text();
     }
@@ -44,7 +44,7 @@
           const version=(part===1||part===5)?'home-match-':part===2?'english-':'';
           return readFile('./winter-editor-arbolito-'+version+part+'.txt');
         });
-        const [home,...parts]=await Promise.all([readFile('./winter-home-reference.json'),...editorParts]);
+        const [home,...parts]=await Promise.all([readFile('./winter-home-reference.json?v=d294bada',{cache:'no-cache'}),...editorParts]);
         frame.srcdoc=composeWinterFest(JSON.parse(home),parts.join(''));
       }catch{
         frame.hidden=true;
