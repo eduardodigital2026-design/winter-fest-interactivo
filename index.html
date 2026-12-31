@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#101b38">
-  <title>Winter Fest · Evento interactivo</title>
+  <title>Winter Fest · Interactive event</title>
   <style>
     html,body,iframe{width:100%;height:100%;margin:0;border:0;overflow:hidden;background:#101b38}
     body{height:100dvh}
@@ -13,14 +13,14 @@
 </head>
 <body>
   <iframe title="Winter Fest interactivo"></iframe>
-  <p id="load-error" role="alert" hidden>No se pudo cargar Winter Fest. Recarga la página.</p>
+  <p id="load-error" role="alert" hidden>Winter Fest could not load. Refresh the page to try again.</p>
   <script>
     async function loadWinterFest(){
       const frame=document.querySelector('iframe');
       try{
         const parts=await Promise.all([1,2,3,4,5].map(async part=>{
-          const response=await fetch('./winter-editor-arbolito-'+(part===1?'2027-handoff-':part===5?'mobile-toast-':part===2?'glance-':'')+part+'.txt');
-          if(!response.ok) throw new Error('No se pudo cargar Winter Fest');
+          const response=await fetch('./winter-editor-arbolito-'+((part===1||part===2||part===5)?'english-':'')+part+'.txt');
+          if(!response.ok) throw new Error('Winter Fest could not load');
           return response.text();
         }));
         frame.srcdoc=parts.join('');
