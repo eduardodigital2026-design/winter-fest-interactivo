@@ -19,7 +19,7 @@
       const frame=document.querySelector('iframe');
       try{
         const parts=await Promise.all([1,2,3,4,5].map(async part=>{
-          const response=await fetch('./winter-editor-arbolito-'+(part===1?'2027-':part===5?'mobile-toast-':part===2?'glance-':'')+part+'.txt');
+          const response=await fetch('./winter-editor-arbolito-'+(part===1?'2027-handoff-':part===5?'mobile-toast-':part===2?'glance-':'')+part+'.txt');
           if(!response.ok) throw new Error('No se pudo cargar Winter Fest');
           return response.text();
         }));
