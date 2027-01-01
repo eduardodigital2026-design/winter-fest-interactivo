@@ -55,7 +55,7 @@
         });
         const [home,layout,...parts]=await Promise.all([
           readFile('./winter-home-reference.json?v=d294bada',{cache:'no-cache'}),
-          readFile('./winter-editor-layout.json?v=4882896',{cache:'no-cache'}),
+          readFile('./winter-editor-layout.json?v=8d8c64d',{cache:'no-cache'}),
           ...editorParts
         ]);
         frame.srcdoc=composeWinterFest(JSON.parse(home),JSON.parse(layout),parts.join(''));
